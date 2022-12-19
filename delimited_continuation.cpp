@@ -4,7 +4,6 @@
 #include<string>
 #include<functional>
 
-
 void print() {std::cout << std::endl;}
 
 template <class Head, class... Tail>
@@ -76,10 +75,8 @@ Cont<int,int> fact(int n){
 
 template<typename T, typename T2, typename R>
 Cont<T,R> call_cc(Hom<Hom<T,Cont<T2,R>>,Cont<T,R>> f){
-//Cont<T,R> call_cc(Hom<KHom<T,T2,R>,Cont<T,R>> f){
     return [f](Hom<T,R> k) -> R{
-        Hom<T, Cont<T2,R>> g = [&k](T t){
-        //KHom<T,T2,R> g = [k](T t){
+        Hom<T, Cont<T2,R>> g = [k](T t){
             return [k,t](Hom<T2,R> x){
                 return k(t);
             };
@@ -90,17 +87,6 @@ Cont<T,R> call_cc(Hom<Hom<T,Cont<T2,R>>,Cont<T,R>> f){
 
 Hom<int, int> mul(int n){
     return [n](int x){print("mul",n*x); return n * x;};
-}
-
-template<typename T2, typename R>
-Cont<int,R> prod2(std::vector<int>& v, int i){
-    return call_cc<int,T2,R>([i,&v](Hom<int,Cont<T2,R>> cc) -> Cont<int,R>{
-            print(i,v[i]);
-            if(i == v.size()) return eta<int,R>(1);
-            //if(v[i] == 0) return cc(0);
-            if(v[i] == 0) return [cc](Hom<int,R> f){return cc(0)([](T2 x){return std::vector<int>();});}; // Rですらある必要がないのはなぜ？
-            return contF<int,int,R>(mul(v[i]))(prod2<T2,R>(v,i+1));
-        });
 }
 
 template<typename T, typename T2, typename R>
@@ -117,15 +103,25 @@ Cont<int,R> prod(std::vector<int>& v, int i){
             print(i,v[i]);
             if(i == v.size()) return eta<int,R>(1);
             if(v[i] == 0) {print("find 0");return cc(0);};
-            //Hom<int,int> ele = [&v,i](int x){print("mul",x);return x * v[i];};
-            //return contF<int,int,R>(ele)(prod<R>(v,i+1));
             return contF<int,int,R>(mul(v[i]))(prod<R>(v,i+1));
+        });
+}
+
+template<typename T2, typename R>
+Cont<int,R> prod2(std::vector<int>& v, int i){
+    return call_cc<int,T2,R>([i,&v](Hom<int,Cont<T2,R>> cc) -> Cont<int,R>{
+            print(i,v[i]);
+            if(i == v.size()) return eta<int,R>(1);
+            //if(v[i] == 0) return cc(0);
+            if(v[i] == 0) return [cc](Hom<int,R> f){return cc(0)([](T2 x){return std::vector<int>();});}; // Rですらある必要がないのはなぜ？
+            return contF<int,int,R>(mul(v[i]))(prod2<T2,R>(v,i+1));
         });
 }
 
 template<typename R>
 Cont<int,R> impl(Hom<int,Cont<int,R>> cc, std::vector<int>& v, int i){
     print(i,v[i]);
+    //cc(5)([](int x)->void{print("cc",x);});
     if(i == v.size()) return eta<int,R>(1);
     if(v[i] == 0){print("find 0");return cc(0);};
     return contF<int,int,R>(mul(v[i]))(impl<R>(cc,v,i+1));
@@ -150,10 +146,13 @@ public:
     print("fact", n);
     if(n == 1){
         return call_cc<int,int,R>([this](Hom<int,Cont<int,R>> cc)->Cont<int,R>{
-                //this->save = cc;
+                //cc(5)([](int x)->void{print("cc",x);});
+                //print(cc(5)([](int x)->int{return 2*x;}));
+                //this->save = [cc](int x){return cc(x);};
+                this->save = cc;
                 //this->save = [](int x){return eta<int,R>(10*x);};
-                //std::cout << &(cc) << std::endl;
-                //std::cout << &(this->save) << std::endl;
+                std::cout << &(cc) << std::endl;
+                std::cout << &(this->save) << std::endl;
                 return eta<int,R>(1);
                 });
     } else {
@@ -176,22 +175,23 @@ int main(){
     //std::cout << cf2(10)(id) << std::endl;
 
     std::vector<int> v = {1,2,3,0,5};
-    print("pattern 1");
+    print("# pattern 1");
     Cont<int,int> c = prod<int>(v,0);
     std::cout << c(id) << std::endl;
     //Cont<int,void> c2 = prod<void>(v,0);
     //c2(print);
-    print("pattern 2");
+    print("# pattern 2");
     Cont<int,void> c2 = prod2<std::string, void>(v,0);
     c2(print_int);
 
-    print("pattern 3");
+    print("# pattern 3");
     Cont<int,void> c3 = prod3<void>(v,0);
-    c3(print_int);
+    c3([](int x){print("k",2*x);});
 
-    //Fact<int> fact;
-    //print(fact.fact(3)(id));
-    //std::cout << &(fact.save) << std::endl;
-    //std::cout << fact.save(2)(id) << std::endl;
+    print("# fact");
+    Fact<int> fact;
+    print(fact.fact(3)(id));
+    std::cout << &(fact.save) << std::endl;
+    std::cout << fact.save(10)(id) << std::endl;
     return 0;
 }
