@@ -58,9 +58,35 @@ Cont<T, R> call_cc(Hom<Hom<T, Cont<T, R>>, Cont<T, R>> f) {
     };
 }
 
-template<typename A>
-template<typename P, typename Q>
-using T<A> = Hom<A,Hom<P,Q>>;
+template<typename T, typename T2, typename R>
+Cont<T, R> call_cc(Hom<Hom<T, Cont<T2, R>>, Cont<T, R>> f) {
+    return [f](Hom<T, R> k) -> R {
+        Hom<T, Cont<T2, R>> cc = [k](T t) {
+            return [k, t](Hom<T2, R> x) -> R {
+                return k(t);
+            };
+        };
+        return f(cc)(k);
+    };
+}
+
+template<typename R>
+R reset(Cont<R,R> c){
+    return c([](R x){ return x;});
+}
+
+template<typename T, typename R>
+Cont<T,R> shift(Cont<T,R> f){
+    return call_cc<T,R,R>(
+            [f](Hom<T, Cont<R,R>> cc) -> Cont<T,R> {
+            return [f, cc](Hom<T,R>) -> R {
+            return f([cc](T t){
+                    return reset<R>(cc(t));
+                    });
+                };
+            }
+        );
+}
 
 // 掛け算の継続版
 Hom<int, int> mul(int n) {
@@ -87,12 +113,28 @@ public:
 
 int main() {
 
-    Hom<int, int> id = [](int x) {return x;};
-    Hom<int, int> plus123 = [](int x) {return x + 123;};
+    //Hom<int, int> id = [](int x) {return x;};
+    //Hom<int, int> plus123 = [](int x) {return x + 123;};
 
-    Fact<int> fact;
-    print(fact.calc(5)(id)); // 120
-    print(fact.save(10)(plus123)); // 1200
+    //Fact<int> fact;
+    //print(fact.calc(5)(id)); // 120
+    //print(fact.save(10)(plus123)); // 1200
+    
+    auto choose = shift<bool, int>(
+            [](Hom<bool, int> k){
+            return k(false) + k(true);
+            }
+            );
+
+    Cont<int,int> c = [choose](Hom<int,int> k){
+        return choose([choose, k](bool x) {
+                return choose([x,k](bool y){
+                        return k(10*int(x) + int(y));
+                        });
+                });
+    };
+
+    std::cout << reset<int>(c);
 
     return 0;
 }
